@@ -928,7 +928,8 @@ class IdfcAccountInterestCreditAlertParser(BaseSmsParser):
     credit type would hide that.
 
     The body writes the amount as ``INR.1,234.00``, with a full stop after
-    the currency code. The body gives a date but no time.
+    the currency code. The body gives a date but no time. The date is
+    ``31/08/26`` in older alerts and ``30-11-2026`` in newer ones.
     """
 
     bank = "idfc"
@@ -938,7 +939,7 @@ class IdfcAccountInterestCreditAlertParser(BaseSmsParser):
         r"Monthly\s+interest\s+of\s+INR\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"
         r"earned\s+on\s+your\s+Savings\s+A/c\s+(?P<account>X+\d+)\s+"
         r"has\s+been\s+credited\s+to\s+your\s+A/C\s+"
-        r"on\s+(?P<date>\d{1,2}/\d{1,2}/\d{2,4})\.\s*"
+        r"on\s+(?P<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\.\s*"
         r"New\s+bal:\s*INR\.?\s*(?P<balance>[\d,]+(?:\.\d+)?)",
         re.IGNORECASE,
     )

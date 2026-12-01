@@ -1644,6 +1644,21 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "transaction_date": datetime.date(2026, 8, 31),
             },
         ),
+        # Newer interest alerts write the date as DD-MM-YYYY.
+        (
+            "idfc",
+            "idfc/account_interest_credit_dash_date.txt",
+            {
+                "email_type": "idfc_account_interest_credit_alert",
+                "direction": "credit",
+                "amount": Decimal("1000.00"),
+                "currency": "INR",
+                "account_mask": "XX0000",
+                "balance": Decimal("99999.99"),
+                "channel": "interest",
+                "transaction_date": datetime.date(2026, 11, 30),
+            },
+        ),
         # Jupiter Edge CC payment messages do not contain a date or card mask.
         # A separate test checks the received_at value.
         (
