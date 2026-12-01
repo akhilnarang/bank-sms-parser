@@ -1644,6 +1644,21 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "transaction_date": datetime.date(2026, 8, 31),
             },
         ),
+        # Newer interest alerts write the date as DD-MM-YYYY.
+        (
+            "idfc",
+            "idfc/account_interest_credit_dash_date.txt",
+            {
+                "email_type": "idfc_account_interest_credit_alert",
+                "direction": "credit",
+                "amount": Decimal("1000.00"),
+                "currency": "INR",
+                "account_mask": "XX0000",
+                "balance": Decimal("99999.99"),
+                "channel": "interest",
+                "transaction_date": datetime.date(2026, 11, 30),
+            },
+        ),
         # Jupiter Edge CC payment messages do not contain a date or card mask.
         # A separate test checks the received_at value.
         (
@@ -2129,6 +2144,24 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "balance": Decimal("99999.99"),
                 "channel": "rtgs",
                 "transaction_date": datetime.date(2026, 8, 21),
+            },
+        ),
+        # The remitting bank can add "FOR <account number>" after the name. It
+        # is a remark, not part of the remitter name.
+        (
+            "idfc",
+            "idfc/account_rtgs_credit_remark.txt",
+            {
+                "email_type": "idfc_account_rtgs_credit_alert",
+                "direction": "credit",
+                "amount": Decimal("150000.00"),
+                "currency": "INR",
+                "account_mask": "XXXXXXX0000",
+                "counterparty": "SAMPLE NAME",
+                "reference_number": "YESBR00000000000000000",
+                "balance": Decimal("99999.99"),
+                "channel": "rtgs",
+                "transaction_date": datetime.date(2026, 12, 1),
             },
         ),
         # Revolut wallet UPI credit: a payment into the prepaid wallet. No
