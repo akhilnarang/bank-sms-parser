@@ -2131,6 +2131,24 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "transaction_date": datetime.date(2026, 8, 21),
             },
         ),
+        # The remitting bank can add "FOR <account number>" after the name. It
+        # is a remark, not part of the remitter name.
+        (
+            "idfc",
+            "idfc/account_rtgs_credit_remark.txt",
+            {
+                "email_type": "idfc_account_rtgs_credit_alert",
+                "direction": "credit",
+                "amount": Decimal("150000.00"),
+                "currency": "INR",
+                "account_mask": "XXXXXXX0000",
+                "counterparty": "SAMPLE NAME",
+                "reference_number": "YESBR00000000000000000",
+                "balance": Decimal("99999.99"),
+                "channel": "rtgs",
+                "transaction_date": datetime.date(2026, 12, 1),
+            },
+        ),
         # Revolut wallet UPI credit: a payment into the prepaid wallet. No
         # account mask (payment-received alert). The payer is the counterparty;
         # the new balance and the body time are carried.

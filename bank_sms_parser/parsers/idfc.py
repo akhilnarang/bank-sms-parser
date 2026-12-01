@@ -462,6 +462,10 @@ class IdfcAccountRtgsCreditAlertParser(BaseSmsParser):
     clause carries the RTGS reference and the remitter name (surfaced as
     counterparty). ``channel="rtgs"``. For a self-transfer the remitter is
     the user; the body is parsed as it reads, one credit event.
+
+    Some remitting banks add ``FOR <account number>`` after the name, as in
+    ``RTGS/<ref>/SAMPLE NAME FOR 0000000000.`` That remark is not part of
+    the name, so the counterparty stops before it.
     """
 
     bank = "idfc"
@@ -471,7 +475,7 @@ class IdfcAccountRtgsCreditAlertParser(BaseSmsParser):
         r"Your\s+A/c\s+(?P<account>X+\d+)\s+has\s+been\s+credited\s+with\s+"
         r"Rs\.\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"
         r"on\s+(?P<date>\d{2}-\d{2}-\d{4})\.\s*"
-        r"Info:\s*RTGS/\s*(?P<ref>\S+?)/(?P<name>.+?)\.\s*"
+        r"Info:\s*RTGS/\s*(?P<ref>\S+?)/(?P<name>.+?)(?:\s+FOR\s+\d+)?\.\s*"
         r"New\s+bal:\s*Rs\.\s*(?P<balance>[\d,]+(?:\.\d+)?)"
     )
 
