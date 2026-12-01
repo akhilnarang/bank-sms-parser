@@ -4,6 +4,7 @@ Supported SMS types:
 - bob_account_upi_debit_alert: Outbound account UPI debit alert
 - bob_account_upi_credit_alert: Inbound account UPI credit alert
 - bob_cc_transaction_alert: BOBCARD credit card spend alert
+- bob_cc_payment_received_alert: BOBCARD bill payment received
 """
 
 import datetime
@@ -188,10 +189,71 @@ class BobCcTransactionAlertParser(BaseSmsParser):
         )
 
 
+class BobCcPaymentReceivedParser(BaseSmsParser):
+    """BOBCARD bill payment received.
+
+    Sample::
+
+        "Update: Payment of Rs 1000.00 received for your BOBCARD ending 0000
+         on 2026-12-01. Visit bobcard app: bobcard.io/App or online card
+         account at https://www.bobcard.co.in/ for details."
+
+    The body has no reference number. The card mask identifies the card.
+    """
+
+    bank = "bob"
+    email_type = "bob_cc_payment_received_alert"
+    identifies_by = "card_mask"
+
+    _PATTERN = re.compile(
+        r"Payment\s+of\s+Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"
+        r"received\s+for\s+your\s+BOBCARD\s+ending\s+(?P<card>\d{4})\s+"
+        r"on\s+(?P<date>\d{4}-\d{2}-\d{2})",
+        re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        """Parse a BOBCARD payment-received SMS.
+
+        Args:
+            body: The SMS text.
+            sender: The TRAI sender ID. Not used.
+            received_at: The UTC arrival time. Not used.
+
+        Returns:
+            A credit to the card.
+
+        Raises:
+            ParseError: The body is not this SMS shape.
+        """
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.search(text)):
+            raise ParseError("BOBCARD payment-received pattern did not match")
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="credit",
+                amount=Money(
+                    amount=parse_amount(match.group("amount")), currency="INR"
+                ),
+                transaction_date=parse_date(match.group("date")),
+                card_mask=match.group("card"),
+            ),
+        )
+
+
 _PARSERS: tuple[BaseSmsParser, ...] = (
     BobAccountUpiDebitAlertParser(),
     BobAccountUpiCreditAlertParser(),
     BobCcTransactionAlertParser(),
+    BobCcPaymentReceivedParser(),
 )
 
 

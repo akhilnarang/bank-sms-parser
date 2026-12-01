@@ -2354,6 +2354,18 @@ def _assert_matches(parsed, expected: dict) -> None:
         ),
         (
             "bob",
+            "bob/cc_payment_received.txt",
+            {
+                "email_type": "bob_cc_payment_received_alert",
+                "direction": "credit",
+                "amount": Decimal("1000.00"),
+                "currency": "INR",
+                "card_mask": "0000",
+                "transaction_date": datetime.date(2026, 12, 1),
+            },
+        ),
+        (
+            "bob",
             "bob/account_upi_debit.txt",
             {
                 "email_type": "bob_account_upi_debit_alert",
