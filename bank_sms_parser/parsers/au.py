@@ -6,7 +6,12 @@ import re
 from bank_sms_parser.exceptions import ParseError
 from bank_sms_parser.models import Money, ParsedSms, SmsTransactionAlert
 from bank_sms_parser.parsers.base import BankSmsParser, BaseSmsParser
-from bank_sms_parser.parsing import normalize_whitespace, parse_amount, parse_date
+from bank_sms_parser.parsing import (
+    normalize_whitespace,
+    parse_amount,
+    parse_date,
+    parse_datetime,
+)
 
 _AMOUNT = r"[\d,]+(?:\.\d+)?"
 _RAIL_REF = re.compile(r"^(?P<channel>IMPS|NEFT|RTGS|UPI)[-/:](?P<ref>\w+)$", re.I)
@@ -185,9 +190,143 @@ class AuAccountCreditAlertParser(BaseSmsParser):
         )
 
 
+class AuAccountInterestCreditAlertParser(BaseSmsParser):
+    """Parse an AU savings account interest credit.
+
+    Sample (sanitized):
+        "Credited INR 12.34 to A/c X0000 on 30-NOV-2026 Ref MONTHLY INTEREST
+         PAYOUT. Bal INR 56.78. -AU Bank"
+
+    The layout is the same as the credit alert. The "Ref" field holds a
+    description, not a reference, and there is no payer. The bank pays the
+    interest, so the parser sets no counterparty and no reference.
+
+    Interest is income, not a transfer. This shape thus has its own
+    ``email_type``, so the consumer can put it in the income category.
+    """
+
+    bank = "au"
+    email_type = "au_account_interest_credit_alert"
+
+    _PATTERN = re.compile(
+        rf"Credited\s+INR\s*(?P<amount>{_AMOUNT})\s+to\s+A/c\s+(?P<mask>X+\d+)\s+"
+        r"on\s+(?P<date>\d{2}-[A-Z]{3}-\d{4})\s+Ref\s+(?:\w+\s+)?INTEREST\s+PAYOUT\.\s+"
+        rf"Bal\s+INR\s*(?P<balance>{_AMOUNT})",
+        re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        """Parse an AU interest credit SMS.
+
+        Args:
+            body: The SMS text.
+            sender: The TRAI sender ID. Not used.
+            received_at: The UTC arrival time. Not used.
+
+        Returns:
+            A credit with the ``interest`` channel.
+
+        Raises:
+            ParseError: The body is not this SMS shape.
+        """
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.search(text)):
+            raise ParseError("AU account interest credit pattern did not match")
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="credit",
+                amount=Money(
+                    amount=parse_amount(match.group("amount")), currency="INR"
+                ),
+                transaction_date=parse_date(match.group("date")),
+                balance=Money(
+                    amount=parse_amount(match.group("balance")), currency="INR"
+                ),
+                account_mask=match.group("mask"),
+                channel="interest",
+            ),
+        )
+
+
+class AuAccountNeftCompletionAlertParser(BaseSmsParser):
+    """Parse the AU confirmation that an outward NEFT reached the payee.
+
+    Sample (sanitized):
+        "Confirmation! INR 1,234.00 credited to beneficiary A/c XX0000 for
+         your NEFT on 25-Nov-2026 at 06:19 PM. Ref AUBLN00000000000000000000.
+         - AU BANK"
+
+    The debit alert for the same NEFT came earlier and made the row. This
+    message reports the same money, so it sets
+    ``ledger_role="completion"``. The consumer finds the debit by its
+    reference and makes no new row. The account in the body is the account
+    of the payee, so the parser does not set it as the account mask.
+    """
+
+    bank = "au"
+    email_type = "au_account_neft_completion_alert"
+
+    _PATTERN = re.compile(
+        rf"INR\s*(?P<amount>{_AMOUNT})\s+credited\s+to\s+beneficiary\s+A/c\s+X+\d+\s+"
+        r"for\s+your\s+NEFT\s+on\s+(?P<date>\d{2}-[A-Z]{3}-\d{4})\s+"
+        r"at\s+(?P<time>\d{1,2}:\d{2}\s*[AP]M)\.\s+Ref\s+(?P<ref>[A-Z0-9]+)\.",
+        re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        """Parse an AU NEFT confirmation SMS.
+
+        Args:
+            body: The SMS text.
+            sender: The TRAI sender ID. Not used.
+            received_at: The UTC arrival time. Not used.
+
+        Returns:
+            A NEFT debit with ``ledger_role="completion"``.
+
+        Raises:
+            ParseError: The body is not this SMS shape.
+        """
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.search(text)):
+            raise ParseError("AU NEFT completion pattern did not match")
+        when = parse_datetime(f"{match.group('date')} {match.group('time')}")
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            ledger_role="completion",
+            transaction=SmsTransactionAlert(
+                direction="debit",
+                amount=Money(
+                    amount=parse_amount(match.group("amount")), currency="INR"
+                ),
+                transaction_date=when.date(),
+                transaction_time=when.time(),
+                reference_number=match.group("ref"),
+                channel="neft",
+            ),
+        )
+
+
 _PARSERS: tuple[BaseSmsParser, ...] = (
     AuAccountDebitAlertParser(),
+    AuAccountInterestCreditAlertParser(),
     AuAccountCreditAlertParser(),
+    AuAccountNeftCompletionAlertParser(),
 )
 
 

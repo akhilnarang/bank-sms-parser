@@ -39,6 +39,14 @@ _SERVICE_INFO_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"limit\s+has\s+been\s+updated\s+to", re.IGNORECASE),
     # Team-signature on a non-transaction body
     re.compile(r"Team\s+BOBCARD\s+One\s+Credit\s+Card", re.IGNORECASE),
+    # "You have enabled|disabled international <channel> payments on your ..."
+    re.compile(
+        r"You\s+have\s+(?:enabled|disabled)\s+international\s+"
+        r"(?:online|POS|Tap\s*&\s*Pay)\s+payments",
+        re.IGNORECASE,
+    ),
+    # "You have reset the PIN for your ..."
+    re.compile(r"You\s+have\s+reset\s+the\s+PIN\s+for\s+your", re.IGNORECASE),
 )
 
 
