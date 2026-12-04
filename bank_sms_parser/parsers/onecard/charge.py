@@ -1,12 +1,13 @@
 """OneCard credit-card charge SMS parser.
 
-OneCard ships four cosmetic phrasings of the same CC-charge event:
+OneCard ships five cosmetic phrasings of the same CC-charge event:
     1. "Your bill of Rs. X at Y has been cleared with your BOBCARD One Credit Card ending in XX..."
     2. "Fresh picks! You've spent Rs. X at Y with your BOBCARD One Credit Card ending in XX..."
     3. "You've paid <CCY> X at Y with your BOBCARD One Credit Card ending in XX..."
     4. "Tasty choice! Rs. X spent at Y on your BOBCARD One Credit Card xxXX..."
+    5. "Transfer of Rs. X on Y completed via your BOBCARD One Credit Card xxXX..."
 
-All four emit ``email_type="onecard_cc_transaction_alert"`` (per spec §6).
+All five emit ``email_type="onecard_cc_transaction_alert"`` (per spec §6).
 They live in one parser class with SEPARATELY COMPILED regexes,
 tried in order — a single regex with 3-way alternation would re-use
 named groups and trigger ``re.error: redefinition of group name`` in
@@ -53,13 +54,18 @@ class OnecardCcTransactionAlertParser(BaseSmsParser):
         r"at\s+(?P<merchant>.+?)\s+on\s+your\s+"
         r"BOBCARD\s+One\s+Credit\s+Card\s+(?P<card>[xX]{2,}\d{4})\."
     )
+    _TRANSFER = re.compile(
+        r"Transfer\s+of\s+Rs\.\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"
+        r"on\s+(?P<merchant>.+?)\s+completed\s+via\s+your\s+"
+        r"BOBCARD\s+One\s+Credit\s+Card\s+(?P<card>[xX]{2,}\d{4})\."
+    )
     _PAID_FOREIGN = re.compile(
         r"You've\s+paid\s+(?P<currency>[A-Z]{3})\s+(?P<amount>[\d,]+(?:\.\d+)?)\s+"
         r"at\s+(?P<merchant>.+?)\s+with\s+your\s+"
         r"BOBCARD\s+One\s+Credit\s+Card\s+(?:ending\s+in\s+)?(?P<card>[xX]{2,}\d+)"
     )
 
-    _PATTERNS_INR = (_BILL_CLEARED, _SPENT, _SPENT_AT)
+    _PATTERNS_INR = (_BILL_CLEARED, _SPENT, _SPENT_AT, _TRANSFER)
     _PATTERN_FOREIGN = _PAID_FOREIGN
 
     def parse(
@@ -78,7 +84,7 @@ class OnecardCcTransactionAlertParser(BaseSmsParser):
                 match, currency=match.group("currency"), received_at=received_at
             )
         raise ParseError(
-            "OneCard CC charge: no known shape matched (tried bill_cleared, spent, spent_at, paid_foreign)"
+            "OneCard CC charge: no known shape matched (tried bill_cleared, spent, spent_at, transfer, paid_foreign)"
         )
 
     def _build(

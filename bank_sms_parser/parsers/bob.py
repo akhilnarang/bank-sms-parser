@@ -5,12 +5,13 @@ Supported SMS types:
 - bob_account_upi_credit_alert: Inbound account UPI credit alert
 - bob_cc_transaction_alert: BOBCARD credit card spend alert
 - bob_cc_payment_received_alert: BOBCARD bill payment received
+- bob_cc_statement_notice_stub: BOBCARD statement-ready notice (no transaction)
 """
 
 import datetime
 import re
 
-from bank_sms_parser.exceptions import ParseError
+from bank_sms_parser.exceptions import ParseError, ParserStubError
 from bank_sms_parser.models import Money, ParsedSms, SmsTransactionAlert
 from bank_sms_parser.parsers.base import BankSmsParser, BaseSmsParser
 from bank_sms_parser.parsing import (
@@ -19,6 +20,8 @@ from bank_sms_parser.parsing import (
     parse_date,
     parse_datetime,
 )
+
+_UPI_MERCHANT = re.compile(r"^UPI-(?P<name>.+)$", re.IGNORECASE)
 
 
 class BobAccountUpiDebitAlertParser(BaseSmsParser):
@@ -147,6 +150,10 @@ class BobCcTransactionAlertParser(BaseSmsParser):
         "ALERT: INR 1,000.00 is spent on your BOBCARD ending 0000 at Samplestore
          on 30-09-2026. Available credit limit is Rs 99,000.00, Current
          outstanding is Rs 0.00. Not you?  Call 18002090 (toll-free)"
+
+    A UPI spend on the card puts "Upi-" before the payee, for example
+    "at Upi-sample Store". The prefix names the rail, not the payee. The
+    parser removes it and sets the ``upi`` channel.
     """
 
     bank = "bob"
@@ -170,6 +177,11 @@ class BobCcTransactionAlertParser(BaseSmsParser):
         text = normalize_whitespace(body)
         if not (match := self._PATTERN.search(text)):
             raise ParseError("BOBCARD spend pattern did not match")
+        merchant = match.group("merchant").strip()
+        channel = "card"
+        if upi := _UPI_MERCHANT.match(merchant):
+            merchant = upi.group("name").strip()
+            channel = "upi"
         return ParsedSms(
             email_type=self.email_type,
             bank=self.bank,
@@ -179,9 +191,9 @@ class BobCcTransactionAlertParser(BaseSmsParser):
                     amount=parse_amount(match.group("amount")), currency="INR"
                 ),
                 transaction_date=parse_date(match.group("date")),
-                counterparty=match.group("merchant").strip(),
+                counterparty=merchant,
                 card_mask=match.group("card"),
-                channel="card",
+                channel=channel,
                 balance=Money(
                     amount=parse_amount(match.group("balance")), currency="INR"
                 ),
@@ -249,11 +261,73 @@ class BobCcPaymentReceivedParser(BaseSmsParser):
         )
 
 
+class BobCcStatementNoticeStubParser(BaseSmsParser):
+    """Recognize-and-skip parser for the BOBCARD statement-ready notices.
+
+    Samples::
+
+        "Statement for BOBCARD **0000 for NOV26 is generated. Pay Total: Rs
+         1000.00 or Min Due: Rs 20.00 by 02-12-26. View/Download Statement on
+         Mobile App. ..."
+        "Dear Customer, View your BOBCARD **0000 Nov26 bill at
+         https://example.invalid/x . Enter first 4 letters of your name on
+         card (in CAPS) & DOB (DDMM) as password."
+
+    These are reminders, not transactions. The statement PDF carries the
+    same data. The parser raises ``ParserStubError``, so the consumer skips
+    the message and does not show it as a failure.
+    """
+
+    bank = "bob"
+    email_type = "bob_cc_statement_notice_stub"
+
+    _PATTERNS = (
+        re.compile(
+            r"Statement\s+for\s+BOBCARD\s+\*+\d{4}\s+for\s+[A-Z]{3}\d{2}\s+is\s+generated",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"View\s+your\s+BOBCARD\s+\*+\d{4}\s+[A-Z]{3}\d{2}\s+bill\s+at\s+",
+            re.IGNORECASE,
+        ),
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        """Recognize a BOBCARD statement notice.
+
+        Args:
+            body: The SMS text.
+            sender: The TRAI sender ID. Not used.
+            received_at: The UTC arrival time. Not used.
+
+        Returns:
+            Never returns.
+
+        Raises:
+            ParserStubError: The body is a statement notice.
+            ParseError: The body is not a statement notice.
+        """
+        text = normalize_whitespace(body)
+        if not any(pattern.search(text) for pattern in self._PATTERNS):
+            raise ParseError("BOBCARD statement notice pattern did not match")
+        raise ParserStubError(
+            "bob_cc_statement_notice_stub: recognized BOBCARD statement notice; "
+            "intentionally not parsed as a transaction"
+        )
+
+
 _PARSERS: tuple[BaseSmsParser, ...] = (
     BobAccountUpiDebitAlertParser(),
     BobAccountUpiCreditAlertParser(),
     BobCcTransactionAlertParser(),
     BobCcPaymentReceivedParser(),
+    BobCcStatementNoticeStubParser(),
 )
 
 

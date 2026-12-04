@@ -277,6 +277,38 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "channel": None,
             },
         ),
+        # AU interest: the "Ref" text is a description, so no reference.
+        (
+            "au",
+            "au/account_interest_credit.txt",
+            {
+                "email_type": "au_account_interest_credit_alert",
+                "direction": "credit",
+                "amount": Decimal("12.34"),
+                "account_mask": "X0000",
+                "counterparty": None,
+                "reference_number": None,
+                "channel": "interest",
+                "balance": Decimal("56.78"),
+                "transaction_date": datetime.date(2026, 11, 30),
+            },
+        ),
+        # AU NEFT confirmation completes the earlier debit by its reference.
+        (
+            "au",
+            "au/account_neft_completion.txt",
+            {
+                "email_type": "au_account_neft_completion_alert",
+                "ledger_role": "completion",
+                "direction": "debit",
+                "amount": Decimal("1234.00"),
+                "account_mask": None,
+                "reference_number": "AUBLN00000000000000000000",
+                "channel": "neft",
+                "transaction_date": datetime.date(2026, 11, 25),
+                "transaction_time": datetime.time(18, 19),
+            },
+        ),
         (
             "axis",
             "axis/cc_payment_received.txt",
@@ -654,6 +686,19 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "currency": "USD",
                 "card_mask": "XX0000",
                 "counterparty": "OffshoreVendor Pte. Ltd.",
+            },
+        ),
+        (
+            "onecard",
+            "onecard/cc_charge_transfer.txt",
+            {
+                "email_type": "onecard_cc_transaction_alert",
+                "direction": "debit",
+                "amount": Decimal("1234.60"),
+                "currency": "INR",
+                "card_mask": "xxXX0000",
+                "counterparty": "Paypal *samplestore",
+                "channel": "card",
             },
         ),
         (
@@ -2354,6 +2399,16 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "transaction_date": datetime.date(2026, 9, 30),
             },
         ),
+        # BOBCARD UPI spend: the "Upi-" rail prefix is not part of the payee.
+        (
+            "bob",
+            "bob/cc_spend_upi.txt",
+            {
+                "email_type": "bob_cc_transaction_alert",
+                "counterparty": "sample Store",
+                "channel": "upi",
+            },
+        ),
         (
             "bob",
             "bob/cc_payment_received.txt",
@@ -2788,6 +2843,9 @@ def test_indusind_cc_payment_is_primary_and_accepts_optional_period() -> None:
     [
         ("onecard", "onecard/negative/limit_update.txt"),
         ("onecard", "onecard/negative/statement_ready.txt"),
+        ("onecard", "onecard/negative/intl_payments_enabled.txt"),
+        ("bob", "bob/negative/statement_generated.txt"),
+        ("bob", "bob/negative/statement_link.txt"),
         ("equitas", "equitas/negative/payment_due.txt"),
         ("equitas", "equitas/negative/statement_generated.txt"),
         ("equitas", "equitas/negative/mobile_login_failed.txt"),

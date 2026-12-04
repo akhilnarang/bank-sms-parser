@@ -1,0 +1,1 @@
+ALERT: INR 150.00 is spent on your BOBCARD ending 0000 at Upi-sample Store on 04-12-2026. Available credit limit is Rs 99,000.00, Current outstanding is Rs 1,000.00. Not you?  Call 18002090 (toll-free)
