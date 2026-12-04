@@ -2832,6 +2832,25 @@ def test_yesbank_imps_time_source(fixture: str, source: str) -> None:
     assert result.event_time_source == source
 
 
+@pytest.mark.parametrize(
+    ("fixture", "source"),
+    [
+        ("account_imps_debit", "body"),
+        ("account_neft_credit", "message_arrival"),
+    ],
+)
+def test_indusind_account_time_source_follows_the_shape(
+    fixture: str, source: str
+) -> None:
+    """One IndusInd class parses both shapes. The IMPS shape has a body date,
+    and the narration credit takes the time from received_at."""
+    received = datetime.datetime(2026, 8, 13, 21, 45, 37, tzinfo=datetime.UTC)
+    result = parse_sms(
+        "indusind", _read(f"indusind/{fixture}.txt"), received_at=received
+    )
+    assert result.event_time_source == source
+
+
 _PARSED_FIXTURES = [
     path.relative_to(FIXTURES_DIR).as_posix()
     for path in sorted(FIXTURES_DIR.rglob("*.txt"))

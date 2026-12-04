@@ -11,6 +11,7 @@ from bank_sms_parser.exceptions import ParseError, ParserStubError
 from bank_sms_parser.models import ParsedSms
 
 _STUB_MARKER = re.compile(r"_stub", re.IGNORECASE)
+_EVENT_TIME_SOURCES = ("body", "message_arrival")
 
 
 class BaseSmsParser(ABC):
@@ -178,10 +179,6 @@ def parse_with_parsers(
     for parser in parsers:
         try:
             result = parser.parse(body, sender=sender, received_at=received_at)
-            # The class states this fact, but the caller receives only the
-            # model. Copy it across so the caller does not need to know which
-            # class matched.
-            result.event_time_source = parser.event_time_source_for(result)
             result.identifies_by = parser.identifies_by_for(result)
         except (ParseError, ParserStubError) as exc:
             if isinstance(exc, ParserStubError):
@@ -192,6 +189,16 @@ def parse_with_parsers(
             errors.append((parser, scrub(f"{type(exc).__name__}: {exc}")))
             unexpected_errors.append(exc)
             continue
+        # The class states this fact, but the caller receives only the model.
+        # Copy it across so the caller does not need to know which class
+        # matched. A wrong value is a parser bug, so raise it to the caller.
+        source = parser.event_time_source_for(result)
+        if source not in _EVENT_TIME_SOURCES:
+            raise ValueError(
+                f"{type(parser).__name__}.event_time_source_for returned "
+                f"{source!r}; expected 'body' or 'message_arrival'"
+            )
+        result.event_time_source = source
         if unexpected_errors:
             warnings.warn(
                 f"Parser {parser.email_type} succeeded but earlier parsers "

@@ -318,3 +318,41 @@ def test_a_subclass_cannot_escape_the_time_source_check() -> None:
 
         class _Child(_Parent):
             event_time_source = "arrival"
+
+
+class _ShapeTimeParser(BaseSmsParser):
+    """A parser whose time source depends on the body."""
+
+    bank = "samplebank"
+    email_type = "samplebank_mixed_alert"
+    returned_source = "message_arrival"
+
+    def event_time_source_for(self, result: ParsedSms):
+        return self.returned_source if result.transaction else "body"
+
+    def parse(self, body, *, sender=None, received_at=None) -> ParsedSms:
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="debit", amount=Money(amount=Decimal("1.00"))
+            ),
+        )
+
+
+def test_the_dispatcher_uses_the_time_source_for_each_message() -> None:
+    """A parser with two shapes overrides event_time_source_for. The
+    dispatcher must copy that value and not the class value."""
+    result = parse_with_parsers("samplebank", "x", (_ShapeTimeParser(),))
+    assert result.event_time_source == "message_arrival"
+
+
+def test_the_dispatcher_rejects_an_unknown_time_source_for_a_message() -> None:
+    """The class check cannot see a value that the override returns. The
+    dispatcher must check it, or the consumer reads a typo as "body"."""
+
+    class _TypoParser(_ShapeTimeParser):
+        returned_source = "arrival"
+
+    with pytest.raises(ValueError, match="event_time_source_for"):
+        parse_with_parsers("samplebank", "x", (_TypoParser(),))
