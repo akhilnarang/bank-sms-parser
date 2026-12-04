@@ -926,6 +926,7 @@ class HdfcCcSmartpayBbpsAlertParser(BaseSmsParser):
 
     bank = "hdfc"
     email_type = "hdfc_cc_smartpay_bbps_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"Dear\s+Smart\s+Pay\s+Customer,?\s*"

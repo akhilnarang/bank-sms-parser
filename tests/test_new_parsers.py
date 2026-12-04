@@ -2837,20 +2837,9 @@ _PARSED_FIXTURES = [
     for path in sorted(FIXTURES_DIR.rglob("*.txt"))
     if "negative" not in path.parts
 ]
-_TIME_SOURCE_NOT_DECIDED = pytest.mark.xfail(
-    strict=True, reason="SmartPay time source is not decided yet"
-)
 
 
-@pytest.mark.parametrize(
-    "fixture",
-    [
-        pytest.param(f, marks=_TIME_SOURCE_NOT_DECIDED)
-        if f == "hdfc/cc_smartpay_bbps.txt"
-        else f
-        for f in _PARSED_FIXTURES
-    ],
-)
+@pytest.mark.parametrize("fixture", _PARSED_FIXTURES)
 def test_time_source_matches_where_the_parser_takes_the_time(fixture: str) -> None:
     """A parser that takes the time from ``received_at`` must declare
     ``message_arrival``. A parser that takes the time from the body must
