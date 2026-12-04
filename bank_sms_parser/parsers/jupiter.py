@@ -32,6 +32,7 @@ class JupiterCcPaymentReceivedAlertParser(BaseSmsParser):
 
     bank = "jupiter"
     email_type = "jupiter_cc_payment_received_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"Your\s+payment\s+of\s+Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"

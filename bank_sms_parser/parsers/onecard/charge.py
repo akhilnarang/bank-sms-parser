@@ -36,6 +36,7 @@ from bank_sms_parser.parsing import (
 class OnecardCcTransactionAlertParser(BaseSmsParser):
     bank = "onecard"
     email_type = "onecard_cc_transaction_alert"
+    event_time_source = "message_arrival"
 
     _BILL_CLEARED = re.compile(
         r"Your\s+bill\s+of\s+Rs\.\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"

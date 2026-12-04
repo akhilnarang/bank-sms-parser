@@ -2,6 +2,7 @@
 
 import datetime
 import re
+from typing import Literal
 
 from bank_sms_parser.exceptions import ParseError
 from bank_sms_parser.models import Money, ParsedSms, SmsTransactionAlert
@@ -47,10 +48,15 @@ class IndusindAccountTransactionAlertParser(BaseSmsParser):
        A narration ``N/<UTR>/<IFSC>/<name>`` is a NEFT credit. The bank cuts
        the name short, and the name can hold a "/". Any other narration is
        kept whole as the counterparty.
+
+    Shapes 1, 3 and 4 take the time from ``received_at``, so their
+    ``event_time_source`` is ``message_arrival``. Shape 2 has a date in the
+    body, so its ``event_time_source`` is ``body``.
     """
 
     bank = "indusind"
     email_type = "indusind_account_transaction_alert"
+    event_time_source = "message_arrival"
 
     _UPI_PATTERN = re.compile(
         r"A/C\s+\*(?P<account>XX\d+)\s+(?P<verb>credited|debited)\s+by\s+Rs\s+"
@@ -79,6 +85,21 @@ class IndusindAccountTransactionAlertParser(BaseSmsParser):
         r"towards\s+Debit\s+Card\s+Purchase\.\s+"
         r"Avl\s+BAL\s+INR\s+(?P<balance>[\d,]+(?:\.\d+)?)"
     )
+
+    def event_time_source_for(
+        self, result: ParsedSms
+    ) -> Literal["body", "message_arrival"]:
+        """Return the source of the event time for one parsed message.
+
+        Args:
+            result: The message that this parser parsed.
+
+        Returns:
+            ``body`` for the IMPS shape, else ``message_arrival``.
+        """
+        if result.transaction is not None and result.transaction.channel == "imps":
+            return "body"
+        return "message_arrival"
 
     def parse(
         self,
@@ -245,6 +266,7 @@ class IndusindAccountUpiCreditAlertParser(BaseSmsParser):
 
     bank = "indusind"
     email_type = "indusind_account_upi_credit_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"A/C\s+\*(?P<account>XX\d+)\s+credited\s+by\s+Rs\s+"
@@ -309,6 +331,7 @@ class IndusindAccountUpiDebitAlertParser(BaseSmsParser):
 
     bank = "indusind"
     email_type = "indusind_account_upi_debit_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"A/C\s+\*(?P<account>XX\d+)\s+debited\s+by\s+Rs\s+"
@@ -360,6 +383,7 @@ class IndusindAccountDcPurchaseAlertParser(BaseSmsParser):
 
     bank = "indusind"
     email_type = "indusind_account_dc_purchase_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"INR\s+(?P<amount>[\d,]+(?:\.\d+)?)\s+"
@@ -428,6 +452,7 @@ class IndusindAccountCreditAlertParser(BaseSmsParser):
 
     bank = "indusind"
     email_type = "indusind_account_credit_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"IndusInd\s+A/C\s+(?P<account>\*\*\d+)\s+Credited;\s+INR\s+"

@@ -2830,6 +2830,43 @@ def test_yesbank_imps_time_source(fixture: str, source: str) -> None:
     assert result.event_time_source == source
 
 
+_PARSED_FIXTURES = [
+    path.relative_to(FIXTURES_DIR).as_posix()
+    for path in sorted(FIXTURES_DIR.rglob("*.txt"))
+    if "negative" not in path.parts
+]
+_TIME_SOURCE_NOT_DECIDED = pytest.mark.xfail(
+    strict=True, reason="SmartPay time source is not decided yet"
+)
+
+
+@pytest.mark.parametrize(
+    "fixture",
+    [
+        pytest.param(f, marks=_TIME_SOURCE_NOT_DECIDED)
+        if f == "hdfc/cc_smartpay_bbps.txt"
+        else f
+        for f in _PARSED_FIXTURES
+    ],
+)
+def test_time_source_matches_where_the_parser_takes_the_time(fixture: str) -> None:
+    """A parser that takes the time from ``received_at`` must declare
+    ``message_arrival``. A parser that takes the time from the body must
+    declare ``body``. The arrival time has a seconds value that no fixture
+    body holds."""
+    received = datetime.datetime(2026, 8, 13, 21, 45, 37, tzinfo=datetime.UTC)
+    arrival_time = datetime.time(3, 15, 37)
+    bank = fixture.split("/", 1)[0]
+
+    result = parse_sms(bank, _read(fixture), received_at=received)
+
+    txn_time = result.transaction.transaction_time if result.transaction else None
+    if txn_time == arrival_time:
+        assert result.event_time_source == "message_arrival"
+    elif txn_time is not None:
+        assert result.event_time_source == "body"
+
+
 @pytest.mark.parametrize(
     "fixture",
     [

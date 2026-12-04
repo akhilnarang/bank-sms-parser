@@ -238,7 +238,8 @@ class HdfcCcTransactionAlertParser(BaseSmsParser):
     (``counterparty``) and the UPI reference (``reference_number``); its
     "On DD-MM" date has no year and no time, so — like the bank's other
     dateless shapes — ``transaction_date``/``transaction_time`` fall back to
-    ``received_at`` (UTC->IST) when supplied, else stay ``None``.
+    ``received_at`` (UTC->IST) when supplied, else stay ``None``. Thus the
+    UPI shape has the ``event_time_source`` ``message_arrival``.
     """
 
     bank = "hdfc"
@@ -272,6 +273,21 @@ class HdfcCcTransactionAlertParser(BaseSmsParser):
         r"by\s+UPI\s+(?P<ref>\d+)\s+"
         r"On\s+\d{2}-\d{2}\b"
     )
+
+    def event_time_source_for(
+        self, result: ParsedSms
+    ) -> Literal["body", "message_arrival"]:
+        """Return the source of the event time for one parsed message.
+
+        Args:
+            result: The message that this parser parsed.
+
+        Returns:
+            ``message_arrival`` for the UPI shape, else ``body``.
+        """
+        if result.transaction is not None and result.transaction.channel == "upi":
+            return "message_arrival"
+        return "body"
 
     def parse(
         self,
@@ -973,6 +989,7 @@ class HdfcAccountTransferDebitAlertParser(BaseSmsParser):
 
     bank = "hdfc"
     email_type = "hdfc_account_transfer_debit_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"Rs\.\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+"
@@ -1110,6 +1127,7 @@ class HdfcAccountRtgsInitiatedDebitAlertParser(BaseSmsParser):
 
     bank = "hdfc"
     email_type = "hdfc_account_rtgs_debit_alert"
+    event_time_source = "message_arrival"
 
     _PATTERN = re.compile(
         r"RTGS\s+(?:txn|transaction)\s+initiated:\s*"

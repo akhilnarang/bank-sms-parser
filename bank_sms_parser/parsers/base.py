@@ -24,6 +24,8 @@ class BaseSmsParser(ABC):
     are true: the body has no time of the event, and the bank sends the
     message at the moment of the transaction. A date of an earlier event,
     such as the purchase that a reversal returns, does not count. Examine real messages before you change it.
+    Override ``event_time_source_for`` only when this varies within one SMS
+    shape.
 
     Set ``identifies_by`` to ``card_mask`` when the message reports a payment
     of the card bill and gives the card mask. Set it to ``none`` when the
@@ -87,6 +89,19 @@ class BaseSmsParser(ABC):
     ) -> Literal["counterparty", "card_mask", "none"]:
         """Return identification metadata for one parsed message."""
         return self.identifies_by
+
+    def event_time_source_for(
+        self, result: ParsedSms
+    ) -> Literal["body", "message_arrival"]:
+        """Return the source of the event time for one parsed message.
+
+        Args:
+            result: The message that this parser parsed.
+
+        Returns:
+            The ``event_time_source`` of the class.
+        """
+        return self.event_time_source
 
 
 class BankSmsParser:
@@ -166,7 +181,7 @@ def parse_with_parsers(
             # The class states this fact, but the caller receives only the
             # model. Copy it across so the caller does not need to know which
             # class matched.
-            result.event_time_source = parser.event_time_source
+            result.event_time_source = parser.event_time_source_for(result)
             result.identifies_by = parser.identifies_by_for(result)
         except (ParseError, ParserStubError) as exc:
             if isinstance(exc, ParserStubError):
