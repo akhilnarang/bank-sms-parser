@@ -10,7 +10,7 @@ from bank_sms_parser.parsers.base import BankSmsParser, BaseSmsParser
 from bank_sms_parser.parsing import normalize_whitespace, parse_amount, parse_datetime
 
 
-class UnionAccountMobBkDebitAlertParser(BaseSmsParser):
+class UboiAccountMobBkDebitAlertParser(BaseSmsParser):
     """Union Bank account mobile-banking outbound debit alert.
 
     Sample::
@@ -20,8 +20,8 @@ class UnionAccountMobBkDebitAlertParser(BaseSmsParser):
          Not you?Call 18002333/SMS BLOCK 0000 to 9900000000"
     """
 
-    bank = "union"
-    email_type = "union_account_mob_bk_debit_alert"
+    bank = "uboi"
+    email_type = "uboi_account_mob_bk_debit_alert"
 
     _PATTERN = re.compile(
         r"(?:Union\s+Bank\s+of\s+India\s+)?A/c\s+(?P<account>\*?\d+)\s+"
@@ -74,7 +74,7 @@ class UnionAccountMobBkDebitAlertParser(BaseSmsParser):
         return "counterparty"
 
 
-class UnionAccountMobBkCreditAlertParser(BaseSmsParser):
+class UboiAccountMobBkCreditAlertParser(BaseSmsParser):
     """Union Bank account mobile-banking inbound credit alert.
 
     Sample::
@@ -83,8 +83,8 @@ class UnionAccountMobBkCreditAlertParser(BaseSmsParser):
          000000000000 Avl Bal Rs:4364.46.Never Share OTP/PIN/CVV-Union Bank of India"
     """
 
-    bank = "union"
-    email_type = "union_account_mob_bk_credit_alert"
+    bank = "uboi"
+    email_type = "uboi_account_mob_bk_credit_alert"
     identifies_by = "none"
 
     _PATTERN = re.compile(
@@ -129,7 +129,7 @@ class UnionAccountMobBkCreditAlertParser(BaseSmsParser):
         )
 
 
-class UnionAccountImpsCreditAlertParser(BaseSmsParser):
+class UboiAccountImpsCreditAlertParser(BaseSmsParser):
     """Union Bank account IMPS inbound credit alert.
 
     Sample::
@@ -138,8 +138,8 @@ class UnionAccountImpsCreditAlertParser(BaseSmsParser):
          by IMPS ref no 000000000000 Avl Bal Rs:2198.72.Never Share PIN/OTP-Union Bank of India"
     """
 
-    bank = "union"
-    email_type = "union_account_imps_credit_alert"
+    bank = "uboi"
+    email_type = "uboi_account_imps_credit_alert"
     identifies_by = "none"
 
     _PATTERN = re.compile(
@@ -183,7 +183,7 @@ class UnionAccountImpsCreditAlertParser(BaseSmsParser):
         )
 
 
-class UnionAccountBranchCreditAlertParser(BaseSmsParser):
+class UboiAccountBranchCreditAlertParser(BaseSmsParser):
     """Union Bank account branch cash/deposit credit alert.
 
     Sample::
@@ -192,8 +192,8 @@ class UnionAccountBranchCreditAlertParser(BaseSmsParser):
          by BRANCH Avl Bal Rs:3523.40.Don't share Card PIN/CVV -Union Bank of India"
     """
 
-    bank = "union"
-    email_type = "union_account_branch_credit_alert"
+    bank = "uboi"
+    email_type = "uboi_account_branch_credit_alert"
     identifies_by = "none"
 
     _PATTERN = re.compile(
@@ -237,15 +237,15 @@ class UnionAccountBranchCreditAlertParser(BaseSmsParser):
 
 
 _PARSERS: tuple[BaseSmsParser, ...] = (
-    UnionAccountMobBkDebitAlertParser(),
-    UnionAccountMobBkCreditAlertParser(),
-    UnionAccountImpsCreditAlertParser(),
-    UnionAccountBranchCreditAlertParser(),
+    UboiAccountMobBkDebitAlertParser(),
+    UboiAccountMobBkCreditAlertParser(),
+    UboiAccountImpsCreditAlertParser(),
+    UboiAccountBranchCreditAlertParser(),
 )
 
 
-class UnionParser(BankSmsParser):
-    bank = "union"
+class UboiParser(BankSmsParser):
+    bank = "uboi"
     parsers = _PARSERS
 
 
@@ -255,4 +255,4 @@ def parse(
     sender: str | None = None,
     received_at: datetime.datetime | None = None,
 ) -> ParsedSms:
-    return UnionParser().parse(body, sender=sender, received_at=received_at)
+    return UboiParser().parse(body, sender=sender, received_at=received_at)

@@ -2203,10 +2203,10 @@ def _assert_matches(parsed, expected: dict) -> None:
             },
         ),
         (
-            "union",
-            "union/account_mob_bk_debit.txt",
+            "uboi",
+            "uboi/account_mob_bk_debit.txt",
             {
-                "email_type": "union_account_mob_bk_debit_alert",
+                "email_type": "uboi_account_mob_bk_debit_alert",
                 "direction": "debit",
                 "amount": Decimal("151.00"),
                 "currency": "INR",
@@ -2219,10 +2219,10 @@ def _assert_matches(parsed, expected: dict) -> None:
             },
         ),
         (
-            "union",
-            "union/account_mob_bk_credit.txt",
+            "uboi",
+            "uboi/account_mob_bk_credit.txt",
             {
-                "email_type": "union_account_mob_bk_credit_alert",
+                "email_type": "uboi_account_mob_bk_credit_alert",
                 "direction": "credit",
                 "amount": Decimal("60.00"),
                 "currency": "INR",
@@ -2234,10 +2234,10 @@ def _assert_matches(parsed, expected: dict) -> None:
             },
         ),
         (
-            "union",
-            "union/account_imps_credit.txt",
+            "uboi",
+            "uboi/account_imps_credit.txt",
             {
-                "email_type": "union_account_imps_credit_alert",
+                "email_type": "uboi_account_imps_credit_alert",
                 "direction": "credit",
                 "amount": Decimal("1500.00"),
                 "currency": "INR",
@@ -2250,10 +2250,10 @@ def _assert_matches(parsed, expected: dict) -> None:
             },
         ),
         (
-            "union",
-            "union/account_branch_credit.txt",
+            "uboi",
+            "uboi/account_branch_credit.txt",
             {
-                "email_type": "union_account_branch_credit_alert",
+                "email_type": "uboi_account_branch_credit_alert",
                 "direction": "credit",
                 "amount": Decimal("1500.00"),
                 "currency": "INR",
