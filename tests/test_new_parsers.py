@@ -1926,12 +1926,14 @@ def _assert_matches(parsed, expected: dict) -> None:
         ),
         # IDFC NEFT beneficiary-received confirmation: a confirmation that a NEFT
         # the user *initiated* reached the beneficiary. Direction=debit (money
-        # left the user); no account mask and no balance in this template.
+        # left the user); no account mask and no balance in this template. It
+        # completes the NEFT debit and opens no row.
         (
             "idfc",
             "idfc/account_neft_beneficiary_credit.txt",
             {
                 "email_type": "idfc_account_neft_beneficiary_credit_alert",
+                "ledger_role": "completion",
                 "direction": "debit",
                 "amount": Decimal("12345.00"),
                 "currency": "INR",
