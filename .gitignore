@@ -6,3 +6,4 @@ __pycache__/
 .ty_cache/
 dist/
 *.egg-info/
+.humanlayer/
