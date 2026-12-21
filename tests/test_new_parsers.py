@@ -363,6 +363,46 @@ def _assert_matches(parsed, expected: dict) -> None:
         ),
         (
             "idfc",
+            "idfc/cc_spend_google_pay.txt",
+            {
+                "email_type": "idfc_cc_transaction_alert",
+                "amount": Decimal("12.40"),
+                "currency": "SGD",
+                "card_mask": "XXXX0000",
+                "counterparty": "SAMPLE CAFE",
+                "balance": Decimal("99999"),
+                "transaction_date": datetime.date(2026, 9, 1),
+                "transaction_time": datetime.time(7, 26),
+            },
+        ),
+        (
+            "idfc",
+            "idfc/cc_spend_zero_forex.txt",
+            {
+                "email_type": "idfc_cc_transaction_alert",
+                "amount": Decimal("1500.50"),
+                "currency": "THB",
+                "counterparty": "SAMPLE RESTAURANT",
+                "balance": Decimal("88888.8"),
+                "transaction_date": datetime.date(2026, 9, 2),
+                "transaction_time": datetime.time(20, 45),
+            },
+        ),
+        (
+            "idfc",
+            "idfc/cc_reversal.txt",
+            {
+                "email_type": "idfc_cc_reversal_alert",
+                "direction": "credit",
+                "amount": Decimal("75.00"),
+                "currency": "INR",
+                "card_mask": "XX0000",
+                "counterparty": "SAMPLE MERCHANT",
+                "transaction_date": datetime.date(2026, 9, 3),
+            },
+        ),
+        (
+            "idfc",
             "idfc/account_spend.txt",
             {
                 "email_type": "idfc_account_transaction_alert",
@@ -2878,19 +2918,20 @@ def test_real_negative_fixtures_raise_parse_error(bank, fixture) -> None:
 
 
 @pytest.mark.parametrize(
-    "fixture",
+    ("fixture", "stub"),
     [
-        "idfc/negative/asba_blocked.txt",
-        "idfc/negative/asba_unblocked.txt",
+        ("idfc/negative/asba_blocked.txt", "idfc_asba_notice_stub"),
+        ("idfc/negative/asba_unblocked.txt", "idfc_asba_notice_stub"),
+        ("idfc/negative/cc_spend_zero_amount.txt", "idfc_cc_zero_amount_stub"),
     ],
 )
-def test_idfc_asba_notices_are_recognized_stubs(fixture) -> None:
-    """Both ASBA lifecycle shapes must carry the recognized-stub marker so
-    the downstream pipeline dispositions them as skipped, not failed."""
+def test_idfc_no_money_notices_are_recognized_stubs(fixture, stub) -> None:
+    """A notice that moves no money must carry the recognized-stub marker so
+    the downstream pipeline dispositions it as skipped, not failed."""
     body = _read(fixture)
     with pytest.raises(ParseError) as excinfo:
         parse_sms("idfc", body)
-    assert "idfc_asba_notice_stub: ParserStubError" in str(excinfo.value)
+    assert f"{stub}: ParserStubError" in str(excinfo.value)
 
 
 @pytest.mark.parametrize(

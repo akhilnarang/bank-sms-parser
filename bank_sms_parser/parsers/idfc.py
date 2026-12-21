@@ -76,18 +76,29 @@ class IdfcCcTransactionAlertParser(BaseSmsParser):
     as ``balance``. The amount carries a currency prefix, so ``parse_money``
     is used. A foreign spend keeps its currency (``SGD 100.00``); the limit
     is always INR. ``channel="card"``; ``direction="debit"``.
+
+    Two other forms of the same alert are accepted:
+
+    - A "Congratulations, Zero Forex Markup availed!" opener, with a full
+      stop after the time.
+    - A Google Pay tap: "SGD 10.00 has been spent on your ... Credit Card
+      ending in XXXX0000 at SAMPLE SHOP via Google Pay on 01-SEP-26 at
+      11:38 AM. Available limit: INR 99999.9."
+
+    A zero amount is refused. ``IdfcCcZeroAmountStub`` skips it.
     """
 
     bank = "idfc"
     email_type = "idfc_cc_transaction_alert"
 
     _PATTERN = re.compile(
-        r"(?P<amount>[A-Z]{3}\s+[\d,]+(?:\.\d+)?)\s+spent\s+on\s+your\s+"
-        r"IDFC\s+FIRST\s+Bank\s+Credit\s+Card\s+ending\s+(?P<card>X+\d+)\s+"
-        r"at\s+(?P<merchant>.+?)\s+"
-        r"on\s+(?P<datetime>\d{1,2}\s+[A-Za-z]{3,}\s+\d{4}\s+at\s+"
-        r"\d{1,2}:\d{2}\s+[AP]M)\s+"
-        r"Avbl\s+Limit\s*:\s*(?P<balance>INR\s+[\d,]+(?:\.\d+)?)"
+        r"(?P<amount>[A-Z]{3}\s+[\d,]+(?:\.\d+)?)\s+(?:has\s+been\s+)?spent\s+"
+        r"on\s+your\s+IDFC\s+FIRST\s+Bank\s+Credit\s+Card\s+ending\s+(?:in\s+)?"
+        r"(?P<card>X+\d+)\s+at\s+(?P<merchant>.+?)\s+(?:via\s+Google\s+Pay\s+)?"
+        r"on\s+(?P<datetime>(?:\d{1,2}\s+[A-Za-z]{3,}\s+\d{4}|\d{1,2}-[A-Za-z]{3}-\d{2})"
+        r"\s+at\s+\d{1,2}:\d{2}\s+[AP]M)\.?\s+"
+        r"(?:Avbl\s+Limit|Available\s+limit)\s*:\s*"
+        r"(?P<balance>INR\s+[\d,]+(?:\.\d+)?)"
     )
 
     def parse(
@@ -100,19 +111,100 @@ class IdfcCcTransactionAlertParser(BaseSmsParser):
         text = normalize_whitespace(body)
         if not (match := self._PATTERN.search(text)):
             raise ParseError("IDFC CC spend pattern did not match")
+        amount = parse_money(match.group("amount"))
+        if not amount.amount:
+            raise ParseError("IDFC CC spend has a zero amount")
         txn_dt = parse_datetime(match.group("datetime"))
         return ParsedSms(
             email_type=self.email_type,
             bank=self.bank,
             transaction=SmsTransactionAlert(
                 direction="debit",
-                amount=parse_money(match.group("amount")),
+                amount=amount,
                 transaction_date=txn_dt.date(),
                 transaction_time=txn_dt.time(),
                 counterparty=match.group("merchant").strip(),
                 channel="card",
                 card_mask=match.group("card"),
                 balance=parse_money(match.group("balance")),
+            ),
+        )
+
+
+class IdfcCcZeroAmountStub(BaseSmsParser):
+    """IDFC CC spend alert for a zero amount.
+
+    Sample:
+        "Transaction Successful! SGD 0.00 has been spent on your IDFC FIRST
+         Bank Credit Card ending in XXXX0000 at BUS/MRT via Google Pay on
+         12-DEC-26 at 11:03 AM. Available limit: INR 99999.9. ..."
+
+    A transit gate checks the card with a zero amount. No money moves, so
+    the shape is recognized and skipped.
+    """
+
+    bank = "idfc"
+    email_type = "idfc_cc_zero_amount_stub"
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        text = normalize_whitespace(body)
+        match = IdfcCcTransactionAlertParser._PATTERN.search(text)
+        if not match or parse_money(match.group("amount")).amount:
+            raise ParseError("IDFC CC zero-amount stub: not a zero-amount spend")
+        raise ParserStubError(
+            "idfc_cc_zero_amount_stub: a zero-amount card check moves no money"
+        )
+
+
+class IdfcCcReversalAlertParser(BaseSmsParser):
+    """IDFC FIRST Wealth CC reversal of a card spend.
+
+    Sample:
+        "Transaction of INR 90.00 at SAMPLE MERCHANT is reversed to your
+         FIRST Wealth Credit Card XX0000 on 19 DEC 2026. Please refer to our
+         email for details. IDFC FIRST Bank"
+
+    The amount goes back to the card, so ``direction="credit"``. The
+    merchant is the counterparty. The date is the date of the reversal. The
+    body has no time.
+    """
+
+    bank = "idfc"
+    email_type = "idfc_cc_reversal_alert"
+
+    _PATTERN = re.compile(
+        r"Transaction\s+of\s+(?P<amount>[A-Z]{3}\s+[\d,]+(?:\.\d+)?)\s+"
+        r"at\s+(?P<merchant>.+?)\s+is\s+reversed\s+to\s+your\s+"
+        r"FIRST\s+Wealth\s+Credit\s+Card\s+(?P<card>X+\d+)\s+"
+        r"on\s+(?P<date>\d{1,2}\s+[A-Za-z]{3,}\s+\d{4})"
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.search(text)):
+            raise ParseError("IDFC CC reversal pattern did not match")
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="credit",
+                amount=parse_money(match.group("amount")),
+                transaction_date=parse_date(match.group("date")),
+                counterparty=match.group("merchant").strip(),
+                channel="card",
+                card_mask=match.group("card"),
             ),
         )
 
@@ -1039,7 +1131,9 @@ _PARSERS: tuple[BaseSmsParser, ...] = (
     IdfcCcPaymentReceivedParser(),
     # CC spend: unique "spent on your IDFC FIRST Bank Credit Card ending"
     # anchor; cannot collide with the A/C-anchored account shapes.
+    IdfcCcZeroAmountStub(),
     IdfcCcTransactionAlertParser(),
+    IdfcCcReversalAlertParser(),
     IdfcAccountBalanceDebitAlertParser(),
     IdfcAccountTransactionAlertParser(),
     IdfcAccountRtgsDebitAlertParser(),
