@@ -359,6 +359,11 @@ class HdfcCcRefundAlertParser(BaseSmsParser):
     UTR; the parser captures the trailing UTR digits as
     ``reference_number``. ``transaction_date`` is the refund date, not
     the original spend date.
+
+    HDFC sends this message when it posts the refund to the card. For a
+    merchant reversal, a "Transaction Reversed!" alert came a day or so
+    earlier for the same money. Some refunds have no such alert. Hence
+    ``ledger_role`` is ``settlement``.
     """
 
     bank = "hdfc"
@@ -412,6 +417,7 @@ class HdfcCcRefundAlertParser(BaseSmsParser):
         return ParsedSms(
             email_type=self.email_type,
             bank=self.bank,
+            ledger_role="settlement",
             transaction=SmsTransactionAlert(
                 direction="credit",
                 amount=Money(

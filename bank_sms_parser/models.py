@@ -36,9 +36,9 @@ class ParsedSms(BaseModel):
     bank: str
     transaction: SmsTransactionAlert | None = None
 
-    ledger_role: Literal["primary", "provisional", "restatement", "completion"] = (
-        "primary"
-    )
+    ledger_role: Literal[
+        "primary", "provisional", "restatement", "completion", "settlement"
+    ] = "primary"
     """This message's relation to the money event, not a policy for it.
 
     - ``primary``: the message that carries the event into the ledger (default;
@@ -52,6 +52,12 @@ class ParsedSms(BaseModel):
       message already recorded (e.g. an RTGS settlement carrying the UTR for a
       submission alert that named only the account). The consumer completes the
       earlier row and records no new row of its own.
+    - ``settlement``: the bank's later message when it posts the event to the
+      account, for example a refund the bank adjusts against the card a day
+      after the merchant's reversal alert. An *earlier* message may have
+      recorded the same event, or none did. The consumer attaches this message
+      to that earlier row when there is one, and otherwise records the event
+      from this message.
 
     A consumer decides what to do with a non-``primary`` role (record no row,
     notify differently); the parser only states the fact. Meaningful only when
