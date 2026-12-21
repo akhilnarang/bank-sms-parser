@@ -1036,6 +1036,22 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "channel": "card",
             },
         ),
+        # A BBPS payment gets no later SMS, so its notice is the ledger event.
+        (
+            "sbi",
+            "sbi/cc_payment_bbps.txt",
+            {
+                "email_type": "sbi_bbps_cc_payment_alert",
+                "ledger_role": "primary",
+                "direction": "credit",
+                "amount": Decimal("12345.00"),
+                "currency": "INR",
+                "counterparty": "Payment received",
+                "balance": Decimal("99999.99"),
+                "channel": "card",
+                "transaction_date": None,
+            },
+        ),
         # SBI Card bill-payment first notice. The later "successfully
         # processed" SMS with the ref is the ledger event.
         (
@@ -2776,6 +2792,7 @@ def test_jupiter_cc_payment_uses_received_at_for_datetime_fallback() -> None:
         ("sbi", "sbi/cc_payment_received.txt", "none", None),
         ("sbi", "sbi/cc_reversal.txt", "counterparty", "xxxx0000"),
         ("sbi", "sbi/cc_payment_provisional.txt", "none", None),
+        ("sbi", "sbi/cc_payment_bbps.txt", "none", None),
         ("sbi", "sbi/cc_cashback.txt", "none", None),
         ("axis", "axis/cc_cashback.txt", "none", "XX0000"),
         ("onecard", "onecard/cc_reversal.txt", "counterparty", None),
