@@ -12,6 +12,7 @@ from bank_sms_parser.parsing import (
     parse_date,
     parse_datetime,
     parse_money,
+    received_at_to_ist,
 )
 
 
@@ -229,7 +230,7 @@ class IdfcCcExcessRefundAlertParser(BaseSmsParser):
 
     _PATTERN = re.compile(
         r"refunded\s+the\s+excess\s+payment\s+of\s+"
-        r"(?P<amount>Rs\.?\s*[\d,]+(?:\.\d+)?)\s+"
+        r"(?P<amount>(?-i:Rs)\.?\s*[\d,]+(?:\.\d+)?)\s+"
         r"on\s+Credit\s+Card\s+(?P<card>X+\d+)\s+"
         r"on\s+(?:(?P<date>\d{1,2}[- ][A-Za-z]{3}[- ]\d{2,4})\s+)?"
         r"as\s+per\s+your\s+request\s+#\s*(?P<ref>\d+)",
@@ -246,14 +247,22 @@ class IdfcCcExcessRefundAlertParser(BaseSmsParser):
         text = normalize_whitespace(body)
         if not (match := self._PATTERN.search(text)):
             raise ParseError("IDFC CC excess refund pattern did not match")
-        date_text = match.group("date")
+        txn_date: datetime.date | None = None
+        txn_time: datetime.time | None = None
+        if date_text := match.group("date"):
+            txn_date = parse_date(date_text)
+        elif received_at is not None:
+            ist = received_at_to_ist(received_at)
+            txn_date = ist.date()
+            txn_time = ist.time()
         return ParsedSms(
             email_type=self.email_type,
             bank=self.bank,
             transaction=SmsTransactionAlert(
                 direction="debit",
                 amount=parse_money(match.group("amount")),
-                transaction_date=parse_date(date_text) if date_text else None,
+                transaction_date=txn_date,
+                transaction_time=txn_time,
                 reference_number=match.group("ref"),
                 channel="card",
                 card_mask=match.group("card"),

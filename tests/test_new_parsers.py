@@ -2848,6 +2848,7 @@ def test_jupiter_cc_payment_uses_received_at_for_datetime_fallback() -> None:
         ("sbi", "sbi/cc_cashback.txt", "none", None),
         ("axis", "axis/cc_cashback.txt", "none", "XX0000"),
         ("onecard", "onecard/cc_reversal.txt", "counterparty", None),
+        ("idfc", "idfc/cc_excess_refund.txt", "counterparty", "XXXXXXXXXXXX0000"),
     ],
 )
 def test_cc_credit_uses_received_at_for_date_fallback(
