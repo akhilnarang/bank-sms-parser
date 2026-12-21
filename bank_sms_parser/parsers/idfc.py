@@ -209,6 +209,92 @@ class IdfcCcReversalAlertParser(BaseSmsParser):
         )
 
 
+class IdfcCcExcessRefundAlertParser(BaseSmsParser):
+    """IDFC CC refund of an excess payment to the source account.
+
+    Sample:
+        "Dear Customer, we have refunded the excess payment of Rs. 1,234.56 on
+         Credit Card XXXXXXXXXXXX0000 on  as per your request #1000000001.
+         Team IDFC FIRST Bank"
+
+    The bank pays the credit balance of the card back to the account that
+    paid it. The money leaves the card, so ``direction="debit"``. This is not
+    a bill payment. The request number is the reference. The body leaves the
+    date empty, so the arrival time gives the date.
+    """
+
+    bank = "idfc"
+    email_type = "idfc_cc_excess_refund_alert"
+    event_time_source = "message_arrival"
+
+    _PATTERN = re.compile(
+        r"refunded\s+the\s+excess\s+payment\s+of\s+"
+        r"(?P<amount>Rs\.?\s*[\d,]+(?:\.\d+)?)\s+"
+        r"on\s+Credit\s+Card\s+(?P<card>X+\d+)\s+"
+        r"on\s+(?:(?P<date>\d{1,2}[- ][A-Za-z]{3}[- ]\d{2,4})\s+)?"
+        r"as\s+per\s+your\s+request\s+#\s*(?P<ref>\d+)",
+        re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.search(text)):
+            raise ParseError("IDFC CC excess refund pattern did not match")
+        date_text = match.group("date")
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="debit",
+                amount=parse_money(match.group("amount")),
+                transaction_date=parse_date(date_text) if date_text else None,
+                reference_number=match.group("ref"),
+                channel="card",
+                card_mask=match.group("card"),
+            ),
+        )
+
+
+class IdfcCcExcessRefundRequestStub(BaseSmsParser):
+    """IDFC CC notice that a request to refund an excess payment is raised.
+
+    Sample:
+        "Dear Cardmember, We've raised SR# 1000000001 for Excess refund to
+         source account on your credit card ending in 0000. It will be
+         processed in 3 working days. ..."
+
+    No money moves yet. The refund SMS carries the money, so the shape is
+    recognized and skipped.
+    """
+
+    bank = "idfc"
+    email_type = "idfc_cc_excess_refund_request_stub"
+
+    _PATTERN = re.compile(
+        r"raised\s+SR#\s*\d+\s+for\s+Excess\s+refund\s+to\s+source\s+account",
+        re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        if not self._PATTERN.search(normalize_whitespace(body)):
+            raise ParseError("IDFC CC excess refund request stub: no match")
+        raise ParserStubError(
+            "idfc_cc_excess_refund_request_stub: the request moves no money"
+        )
+
+
 class IdfcAccountBalanceDebitAlertParser(BaseSmsParser):
     """IDFC FIRST account debit alert with balance and in-body timestamp."""
 
@@ -1134,6 +1220,8 @@ _PARSERS: tuple[BaseSmsParser, ...] = (
     IdfcCcZeroAmountStub(),
     IdfcCcTransactionAlertParser(),
     IdfcCcReversalAlertParser(),
+    IdfcCcExcessRefundAlertParser(),
+    IdfcCcExcessRefundRequestStub(),
     IdfcAccountBalanceDebitAlertParser(),
     IdfcAccountTransactionAlertParser(),
     IdfcAccountRtgsDebitAlertParser(),
