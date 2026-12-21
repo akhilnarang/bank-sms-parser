@@ -502,7 +502,7 @@ class SbiCcPaymentProvisionalAlertParser(BaseSmsParser):
 
     _PATTERN = re.compile(
         r"We\s+have\s+received\s+payment\s+of\s+"
-        r"Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+via\s+(?!BBPS\s)"
+        r"Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+via\s+(?!BBPS\s+&\s)"
         r".+?\s+&\s+"
         r"the\s+same\s+has\s+been\s+credited\s+to\s+your\s+SBI\s+Credit\s+"
         r"Card\.\s+Your\s+available\s+limit\s+is\s+"
