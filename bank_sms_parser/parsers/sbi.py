@@ -415,6 +415,68 @@ class SbiCcReversalAlertParser(BaseSmsParser):
         )
 
 
+class SbiCcBbpsPaymentAlertParser(BaseSmsParser):
+    """SBI credit-card bill payment through BBPS.
+
+    Sample::
+
+        "We have received payment of Rs.12,345.00 via BBPS & the same has
+         been credited to your SBI Credit Card. Your available limit is
+         Rs.99,999.99."
+
+    The wording is that of the first notice of a debit card payment. For a
+    BBPS payment, SBI sends no later "successfully processed" SMS, so this
+    SMS is the ledger event. The body has no card mask, no reference and no
+    date, so ``identifies_by`` is ``none``, ``received_at`` (UTC to IST)
+    gives the date, and ``event_time_source`` is ``message_arrival``. The
+    available limit goes in ``balance``.
+    """
+
+    bank = "sbi"
+    email_type = "sbi_bbps_cc_payment_alert"
+    event_time_source = "message_arrival"
+    identifies_by = "none"
+
+    _PATTERN = re.compile(
+        r"We\s+have\s+received\s+payment\s+of\s+"
+        r"Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+via\s+BBPS\s+&\s+"
+        r"the\s+same\s+has\s+been\s+credited\s+to\s+your\s+SBI\s+Credit\s+"
+        r"Card\.\s+Your\s+available\s+limit\s+is\s+"
+        r"Rs\.?\s*(?P<limit>\d[\d,]*\.\d{2})\.",
+        re.IGNORECASE,
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.fullmatch(text)):
+            raise ParseError("SBI CC BBPS payment pattern did not match")
+        txn_date: datetime.date | None = None
+        if received_at is not None:
+            txn_date = received_at_to_ist(received_at).date()
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="credit",
+                amount=Money(
+                    amount=parse_amount(match.group("amount")), currency="INR"
+                ),
+                transaction_date=txn_date,
+                counterparty="Payment received",
+                balance=Money(
+                    amount=parse_amount(match.group("limit")), currency="INR"
+                ),
+                channel="card",
+            ),
+        )
+
+
 class SbiCcPaymentProvisionalAlertParser(BaseSmsParser):
     """SBI credit-card bill payment, first notice.
 
@@ -440,7 +502,8 @@ class SbiCcPaymentProvisionalAlertParser(BaseSmsParser):
 
     _PATTERN = re.compile(
         r"We\s+have\s+received\s+payment\s+of\s+"
-        r"Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+via\s+.+?\s+&\s+"
+        r"Rs\.?\s*(?P<amount>[\d,]+(?:\.\d+)?)\s+via\s+(?!BBPS\s+&\s)"
+        r".+?\s+&\s+"
         r"the\s+same\s+has\s+been\s+credited\s+to\s+your\s+SBI\s+Credit\s+"
         r"Card\.\s+Your\s+available\s+limit\s+is\s+"
         r"Rs\.?\s*(?P<limit>\d[\d,]*\.\d{2})\.",
@@ -610,6 +673,7 @@ _PARSERS: tuple[BaseSmsParser, ...] = (
     # account-credit shapes.
     SbiCcPaymentReceivedAlertParser(),
     SbiCcReversalAlertParser(),
+    SbiCcBbpsPaymentAlertParser(),
     SbiCcPaymentProvisionalAlertParser(),
     SbiCcCashbackAlertParser(),
     SbiAccountCreditAlertParser(),
