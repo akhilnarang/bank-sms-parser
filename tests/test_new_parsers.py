@@ -403,6 +403,18 @@ def _assert_matches(parsed, expected: dict) -> None:
         ),
         (
             "idfc",
+            "idfc/cc_excess_refund.txt",
+            {
+                "email_type": "idfc_cc_excess_refund_alert",
+                "direction": "debit",
+                "amount": Decimal("1234.56"),
+                "card_mask": "XXXXXXXXXXXX0000",
+                "reference_number": "1000000001",
+                "transaction_date": None,
+            },
+        ),
+        (
+            "idfc",
             "idfc/account_spend.txt",
             {
                 "email_type": "idfc_account_transaction_alert",
@@ -2836,6 +2848,7 @@ def test_jupiter_cc_payment_uses_received_at_for_datetime_fallback() -> None:
         ("sbi", "sbi/cc_cashback.txt", "none", None),
         ("axis", "axis/cc_cashback.txt", "none", "XX0000"),
         ("onecard", "onecard/cc_reversal.txt", "counterparty", None),
+        ("idfc", "idfc/cc_excess_refund.txt", "counterparty", "XXXXXXXXXXXX0000"),
     ],
 )
 def test_cc_credit_uses_received_at_for_date_fallback(
@@ -2923,6 +2936,10 @@ def test_real_negative_fixtures_raise_parse_error(bank, fixture) -> None:
         ("idfc/negative/asba_blocked.txt", "idfc_asba_notice_stub"),
         ("idfc/negative/asba_unblocked.txt", "idfc_asba_notice_stub"),
         ("idfc/negative/cc_spend_zero_amount.txt", "idfc_cc_zero_amount_stub"),
+        (
+            "idfc/negative/cc_excess_refund_request.txt",
+            "idfc_cc_excess_refund_request_stub",
+        ),
     ],
 )
 def test_idfc_no_money_notices_are_recognized_stubs(fixture, stub) -> None:
