@@ -116,6 +116,7 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "channel": "upi",
                 "reference_number": "000000000000",
                 "transaction_date": datetime.date(2026, 5, 1),
+                "ledger_role": "settlement",
             },
         ),
         (
@@ -130,6 +131,7 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "counterparty": "SampleMerchant Payments BANGALORE IND",
                 "channel": "card",
                 "transaction_date": datetime.date(2026, 5, 17),
+                "ledger_role": "settlement",
             },
         ),
         (
