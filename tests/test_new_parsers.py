@@ -1710,6 +1710,34 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "transaction_date": datetime.date(2026, 9, 6),
             },
         ),
+        (
+            "icici",
+            "icici/cc_refund_your_card.txt",
+            {
+                "email_type": "icici_cc_refund_alert",
+                "direction": "credit",
+                "amount": Decimal("2.00"),
+                "card_mask": "XX0000",
+                "counterparty": "SAMPLE MERCHANT AI",
+                "transaction_date": datetime.date(2026, 10, 1),
+            },
+        ),
+        (
+            "icici",
+            "icici/cc_reversal.txt",
+            {
+                "email_type": "icici_cc_reversal_alert",
+                "direction": "credit",
+                "amount": Decimal("123.45"),
+                "currency": "INR",
+                "card_mask": "XX0000",
+                "counterparty": "SAMPLE MERCHANT SYST",
+                "balance": Decimal("999999.99"),
+                "channel": "card",
+                "transaction_date": datetime.date(2026, 12, 12),
+                "transaction_time": datetime.time(18, 12, 17),
+            },
+        ),
         # slice CC foreign spend: the card bills INR, so the ledger amount
         # is INR. The foreign charge goes to raw_description, which a
         # separate test checks. This wording carries no UPI reference.

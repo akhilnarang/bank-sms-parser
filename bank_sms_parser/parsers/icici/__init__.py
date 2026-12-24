@@ -17,6 +17,7 @@ from bank_sms_parser.parsers.icici.account import (
 from bank_sms_parser.parsers.icici.cc import (
     IciciCcPaymentReceivedAlertParser,
     IciciCcRefundAlertParser,
+    IciciCcReversalAlertParser,
     IciciCcTransactionAlertParser,
 )
 
@@ -40,6 +41,7 @@ _PARSERS: tuple[BaseSmsParser, ...] = (
     # After the spend parser: a refund body also says "Credit Card", but
     # only the refund body says "refund of Rs ... credited to".
     IciciCcRefundAlertParser(),
+    IciciCcReversalAlertParser(),
 )
 
 
@@ -67,6 +69,7 @@ __all__ = [
     "IciciAccountUpiCreditAlertParser",
     "IciciCcPaymentReceivedAlertParser",
     "IciciCcRefundAlertParser",
+    "IciciCcReversalAlertParser",
     "IciciCcTransactionAlertParser",
     "IciciParser",
     "parse",
