@@ -6,7 +6,12 @@ import re
 from bank_sms_parser.exceptions import ParseError
 from bank_sms_parser.models import Money, ParsedSms, SmsTransactionAlert
 from bank_sms_parser.parsers.base import BaseSmsParser
-from bank_sms_parser.parsing import normalize_whitespace, parse_amount, parse_date
+from bank_sms_parser.parsing import (
+    normalize_whitespace,
+    parse_amount,
+    parse_date,
+    parse_datetime,
+)
 
 
 class IciciCcTransactionAlertParser(BaseSmsParser):
@@ -143,6 +148,8 @@ class IciciCcRefundAlertParser(BaseSmsParser):
         "SAMPLE MERCHANT refund of Rs 2.00 credited to ICICI Bank Credit
          Card XX0000 on 06-SEP-26. Revised total due Rs 99,999.00,
          minimum due Rs 4,999.00"
+        "SAMPLE MERCHANT refund of Rs 2.00 credited to your ICICI Bank
+         Credit Card XX0000 on 01-OCT-26."
 
     A refund credits the card, so ``direction`` is ``credit``. The
     merchant leads the body, before the word "refund".
@@ -162,7 +169,7 @@ class IciciCcRefundAlertParser(BaseSmsParser):
 
     _PATTERN = re.compile(
         r"^(?:Dear\s+Customer,\s*)?(?P<merchant>.+?)\s+refund\s+of\s+(?:Rs\.?|INR)\s*"
-        r"(?P<amount>[\d,]+(?:\.\d+)?)\s+credited\s+to\s+"
+        r"(?P<amount>[\d,]+(?:\.\d+)?)\s+credited\s+to\s+(?:your\s+)?"
         r"ICICI\s+Bank\s+Credit\s+Card\s+(?:Account\s+)?"
         r"(?P<card>XX\d+|\d[xX]+\d{4})\s+on\s+(?P<date>\d{1,2}-\w+-\d{2})\b",
         re.IGNORECASE,
@@ -188,6 +195,61 @@ class IciciCcRefundAlertParser(BaseSmsParser):
                 ),
                 transaction_date=parse_date(match.group("date")),
                 counterparty=match.group("merchant").strip(),
+                card_mask=match.group("card"),
+                channel="card",
+            ),
+        )
+
+
+class IciciCcReversalAlertParser(BaseSmsParser):
+    """ICICI credit-card reversal of a card spend.
+
+    Sample:
+        "Dear Customer, your transaction of INR 123.45 on ICICI Bank Credit
+         Card XX0000 at SAMPLE MERCHANT dated 12-Dec-26 at 18:12:17 PM has
+         been reversed. Available Credit limit is INR 9,99,999.99."
+
+    The amount goes back to the card, so ``direction`` is ``credit``. The
+    time is a 24-hour time, and ICICI adds "PM" to it. The parser ignores
+    that suffix. The available limit goes to ``balance``.
+    """
+
+    bank = "icici"
+    email_type = "icici_cc_reversal_alert"
+
+    _PATTERN = re.compile(
+        r"transaction\s+of\s+INR\s+(?P<amount>[\d,]+(?:\.\d+)?)\s+on\s+"
+        r"ICICI\s+Bank\s+Credit\s+Card\s+(?P<card>XX\d+)\s+"
+        r"at\s+(?P<merchant>.+?)\s+dated\s+(?P<date>\d{1,2}-\w+-\d{2})\s+"
+        r"at\s+(?P<time>\d{2}:\d{2}:\d{2})\s+[AP]M\s+has\s+been\s+reversed\.\s+"
+        r"Available\s+Credit\s+limit\s+is\s+INR\s+(?P<limit>[\d,]+(?:\.\d+)?)"
+    )
+
+    def parse(
+        self,
+        body: str,
+        *,
+        sender: str | None = None,
+        received_at: datetime.datetime | None = None,
+    ) -> ParsedSms:
+        text = normalize_whitespace(body)
+        if not (match := self._PATTERN.search(text)):
+            raise ParseError("ICICI CC reversal pattern did not match")
+        dt = parse_datetime(f"{match.group('date')} {match.group('time')}")
+        return ParsedSms(
+            email_type=self.email_type,
+            bank=self.bank,
+            transaction=SmsTransactionAlert(
+                direction="credit",
+                amount=Money(
+                    amount=parse_amount(match.group("amount")), currency="INR"
+                ),
+                transaction_date=dt.date(),
+                transaction_time=dt.time(),
+                counterparty=match.group("merchant").strip(),
+                balance=Money(
+                    amount=parse_amount(match.group("limit")), currency="INR"
+                ),
                 card_mask=match.group("card"),
                 channel="card",
             ),
