@@ -91,6 +91,12 @@ class HsbcCcPaymentReceivedAlertParser(BaseSmsParser):
          credit card ending 0000 on 02-JUL-26. Thank you for using HSBC
          credit card."
 
+    Newer template (December 2026)::
+
+        "HSBC Credit Card payment of INR 15,000.00 posted successfully on
+         02-DEC-2026 for card ending with 0000. Thank you. For help, call
+         18000000000."
+
     A payment toward the card reduces the CC outstanding, so ``direction``
     is ``credit`` and ``channel`` is ``card``. The card mask is the bare
     last digits after ``credit card ending`` (kept verbatim, matching the
@@ -103,12 +109,20 @@ class HsbcCcPaymentReceivedAlertParser(BaseSmsParser):
 
     bank = "hsbc"
     email_type = "hsbc_cc_payment_received_alert"
+    identifies_by = "card_mask"
 
     _PATTERN = re.compile(
         r"we\s+have\s+received\s+a\s+payment\s+of\s+INR\s+"
         r"(?P<amount>[\d,]+(?:\.\d+)?)\s+"
         r"for\s+credit\s+card\s+ending\s+(?P<card>\d+)\s+"
         r"on\s+(?P<date>\d{1,2}-[A-Za-z]{3}-\d{2,4})\b",
+        re.IGNORECASE,
+    )
+    _POSTED_PATTERN = re.compile(
+        r"HSBC\s+credit\s+card\s+payment\s+of\s+INR\s+"
+        r"(?P<amount>[\d,]+(?:\.\d+)?)\s+posted\s+successfully\s+"
+        r"on\s+(?P<date>\d{1,2}-[A-Za-z]{3}-\d{2,4})\s+"
+        r"for\s+card\s+ending\s+(?:with\s+)?(?P<card>\d{4})\b",
         re.IGNORECASE,
     )
 
@@ -120,7 +134,8 @@ class HsbcCcPaymentReceivedAlertParser(BaseSmsParser):
         received_at: datetime.datetime | None = None,
     ) -> ParsedSms:
         text = normalize_whitespace(body)
-        if not (match := self._PATTERN.search(text)):
+        match = self._PATTERN.search(text) or self._POSTED_PATTERN.search(text)
+        if not match:
             raise ParseError("HSBC CC payment-received pattern did not match")
         return ParsedSms(
             email_type=self.email_type,
@@ -140,9 +155,8 @@ class HsbcCcPaymentReceivedAlertParser(BaseSmsParser):
 
 _PARSERS: tuple[BaseSmsParser, ...] = (
     HsbcCcTransactionAlertParser(),
-    # Payment-received alert: anchored on "we have received a payment of
-    # INR ... for credit card ending"; cannot collide with the spend
-    # shape's "used at" anchor, so order is not load-bearing.
+    # Both payment templates lack the spend shape's "used at" anchor, so
+    # order is not load-bearing.
     HsbcCcPaymentReceivedAlertParser(),
 )
 

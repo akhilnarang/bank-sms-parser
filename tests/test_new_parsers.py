@@ -1026,6 +1026,20 @@ def _assert_matches(parsed, expected: dict) -> None:
                 "transaction_date": datetime.date(2026, 7, 2),
             },
         ),
+        (
+            "hsbc",
+            "hsbc/cc_payment_posted.txt",
+            {
+                "email_type": "hsbc_cc_payment_received_alert",
+                "direction": "credit",
+                "amount": Decimal("15000.50"),
+                "currency": "INR",
+                "card_mask": "0000",
+                "counterparty": "Payment received",
+                "channel": "card",
+                "transaction_date": datetime.date(2026, 12, 2),
+            },
+        ),
         # SBI Card spend alerts from SMS 889/890 share one shape: amount first,
         # a bare last-four mask, merchant, and DD/MM/YY date.
         (
@@ -2856,6 +2870,12 @@ def test_revolut_debit_identifies_by_none() -> None:
     tell the consumer it identifies by none, not the default counterparty."""
     result = parse_sms("revolut", _read("revolut/debit.txt"))
     assert result.identifies_by == "none"
+
+
+@pytest.mark.parametrize("fixture", ["cc_payment_received", "cc_payment_posted"])
+def test_hsbc_cc_payment_identifies_by_card_mask(fixture: str) -> None:
+    result = parse_sms("hsbc", _read(f"hsbc/{fixture}.txt"))
+    assert result.identifies_by == "card_mask"
 
 
 def test_jupiter_cc_payment_uses_received_at_for_datetime_fallback() -> None:
